@@ -30,6 +30,20 @@ $(function () {
   let accessToken;
   let ntsCredentials;
 
+  // Helper function to build TURN-only RTCConfiguration
+  function getRTCConfiguration() {
+    if (!ntsCredentials) return null;
+
+    return {
+      iceServers: ntsCredentials.iceServers.map(server => ({
+        urls: server.urls || server.url,
+        username: server.username || ntsCredentials.username,
+        credential: server.credential || ntsCredentials.password,
+      })),
+      iceTransportPolicy: 'relay', // Force TURN-only, no direct connections
+    };
+  }
+
   // AUDIO CONTROLS
 
   // Update the available ringtone and speaker devices
@@ -167,7 +181,9 @@ $(function () {
   // ACCEPT INCOMING CALL
 
   function acceptIncomingCall(call) {
-    call.accept();
+    call.accept({
+      rtcConfiguration: getRTCConfiguration(),
+    });
 
     // update UI
     log('Accepted incoming call.');
@@ -216,7 +232,10 @@ $(function () {
       log(`Attempting to call ${params.To} ...`);
 
       // Twilio.Device.connect() returns a Call object
-      const call = await device.connect({ params });
+      const call = await device.connect({
+        params,
+        rtcConfiguration: getRTCConfiguration(),
+      });
 
       /*
        * add listeners to the Call
